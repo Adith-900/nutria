@@ -131,18 +131,21 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // Fetch Profile
   Future<void> fetchProfile() async {
     try {
       final response = await ApiService.get('/users/profile');
       _userProfile = jsonDecode(response.body);
+      _errorMessage = null;
       notifyListeners();
     } catch (e) {
-      // On network error or unauthorized, mark as unauthenticated but don't 
-      // call logout() which would clear the token and cause side effects.
-      _isAuthenticated = false;
-      _userProfile = null;
-      await ApiService.clearToken();
+      final err = e.toString();
+      if (err.contains("401") || err.contains("Unauthorized")) {
+        _isAuthenticated = false;
+        _userProfile = null;
+        await ApiService.clearToken();
+      } else {
+        _errorMessage = err.replaceFirst('Exception: ', '');
+      }
       notifyListeners();
     }
   }

@@ -25,7 +25,7 @@ CREATE TABLE users (
     bmi NUMERIC(4, 2),
     activity_level VARCHAR(20), -- SEDENTARY, LIGHTLY_ACTIVE, MODERATELY_ACTIVE, VERY_ACTIVE, SUPER_ACTIVE
     dietary_preference VARCHAR(30), -- VEGETARIAN, VEGAN, KETO, LOW_CARB, HIGH_PROTEIN, MEDITERRANEAN, GLUTEN_FREE, NONE
-    disease_conditions TEXT[], -- array of disease names/ids
+    disease_conditions JSON, -- array of disease names/ids stored as JSON
     profile_picture VARCHAR(255),
     is_active BOOLEAN DEFAULT TRUE,
     is_admin BOOLEAN DEFAULT FALSE,
@@ -41,9 +41,9 @@ CREATE TABLE diseases (
     symptoms TEXT,
     risk_factors TEXT,
     prevention TEXT,
-    recommended_foods TEXT[],
-    moderation_foods TEXT[],
-    avoid_foods TEXT[],
+    recommended_foods JSON,
+    moderation_foods JSON,
+    avoid_foods JSON,
     nutritional_guidelines TEXT,
     references_info TEXT,
     image_url VARCHAR(255)
@@ -144,7 +144,7 @@ CREATE INDEX idx_compat_disease_food ON disease_food_compatibility(disease_id, f
 
 -- Seed admin user (password hash is bcrypt for 'admin123')
 INSERT INTO users (full_name, email, password_hash, gender, is_admin)
-VALUES ('System Admin', 'admin@nutridiet.com', '$2b$12$R9h/lIPzMRF.FvM/q1Nn9u7O6RzEqoK0f.U1qXU2QG7l1uG3z8B1.', 'MALE', TRUE);
+VALUES ('System Admin', 'admin@nutridiet.com', '$2b$12$0xhTLgL5qMqRI0y7n0i1cOz/ZZ3HhA06fH4PaTAp7/0JoOn7rcbCu', 'MALE', TRUE);
 
 -- Seed Diseases
 INSERT INTO diseases (name, description, causes, symptoms, risk_factors, prevention, recommended_foods, moderation_foods, avoid_foods, nutritional_guidelines, references_info)

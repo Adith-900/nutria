@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -27,8 +28,8 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
 
   // Health Information
   List<String> _selectedDiseases = [];
-  String _dietPreference = "NON_VEGETARIAN";
-  String _goal = "WEIGHT_MAINTENANCE";
+  String _dietPreference = "NONE";
+  String _goal = "MAINTENANCE";
 
   // Animation
   late AnimationController _animController;
@@ -101,10 +102,16 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
             _weightController.text = profile['weight'].toString();
           }
           if (profile['gender'] != null) {
-            _gender = profile['gender'].toString().toUpperCase();
+            final rawGender = profile['gender'].toString().toUpperCase();
+            if (rawGender == "MALE" || rawGender == "FEMALE") {
+              _gender = rawGender;
+            }
           }
           if (profile['activity_level'] != null) {
-            _activityLevel = profile['activity_level'];
+            final rawActivity = profile['activity_level'].toString().toUpperCase();
+            if (_activityLevels.any((a) => a['value'] == rawActivity)) {
+              _activityLevel = rawActivity;
+            }
           }
           if (profile['dietary_preference'] != null) {
             final pref = profile['dietary_preference'].toString().toUpperCase();
@@ -113,7 +120,25 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
             }
           }
           if (profile['disease_conditions'] != null) {
-            _selectedDiseases = List<String>.from(profile['disease_conditions']);
+            final conditions = profile['disease_conditions'];
+            if (conditions is List) {
+              _selectedDiseases = conditions
+                  .map((e) => e?.toString() ?? '')
+                  .where((s) => s.isNotEmpty)
+                  .toList();
+            } else if (conditions is String && conditions.isNotEmpty) {
+              try {
+                final decoded = jsonDecode(conditions);
+                if (decoded is List) {
+                  _selectedDiseases = decoded
+                      .map((e) => e?.toString() ?? '')
+                      .where((s) => s.isNotEmpty)
+                      .toList();
+                }
+              } catch (_) {
+                _selectedDiseases = [conditions];
+              }
+            }
           }
         });
       }
@@ -197,12 +222,32 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
     }
 
     final dietProvider = Provider.of<AIDietProvider>(context, listen: false);
-    final success = await dietProvider.saveCurrentPlan();
-    if (success && mounted) {
+    if (dietProvider.isSaving || dietProvider.isCurrentPlanSaved) {
+      return;
+    }
+
+    final success = await dietProvider.saveCurrentPlan(
+      goal: _goal == "WEIGHT_MAINTENANCE" ? "MAINTENANCE" : _goal,
+      diseaseConditions: _selectedDiseases,
+      dietaryPreference: _dietPreference == "NON_VEGETARIAN" ? "NONE" : _dietPreference,
+    );
+
+    if (!mounted) return;
+
+    if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Diet plan saved to your history!"),
+          content: Text("Plan saved successfully"),
           backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(dietProvider.errorMessage ?? "Unable to save plan. Please try again."),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 4),
         ),
       );
     }
@@ -324,7 +369,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(Icons.auto_awesome, size: 32, color: Colors.white),
@@ -346,7 +391,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                     Text(
                       "Enter your health profile to generate a personalized meal plan tailored to your conditions and goals.",
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
+                        color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 13,
                       ),
                     ),
@@ -457,7 +502,10 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
 
             // Activity Level
             DropdownButtonFormField<String>(
-              value: _activityLevel,
+              key: ValueKey(_activityLevel),
+              initialValue: _activityLevels.any((a) => a['value'] == _activityLevel)
+                  ? _activityLevel
+                  : _activityLevels.first['value'],
               decoration: const InputDecoration(
                 labelText: "Activity Level",
                 prefixIcon: Icon(Icons.directions_run),
@@ -468,7 +516,11 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                         child: Text(lvl['label']!),
                       ))
                   .toList(),
-              onChanged: (val) => setState(() => _activityLevel = val!),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() => _activityLevel = val);
+                }
+              },
             ),
           ],
         ),
@@ -496,7 +548,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.grey.withOpacity(0.15),
+                    color: Colors.grey.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text("Optional",
@@ -688,7 +740,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0D9488).withOpacity(0.3),
+            color: const Color(0xFF0D9488).withValues(alpha: 0.3),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -732,7 +784,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
         // Divider with label
         Row(
           children: [
-            Expanded(child: Divider(color: theme.primaryColor.withOpacity(0.3))),
+            Expanded(child: Divider(color: theme.primaryColor.withValues(alpha: 0.3))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12.0),
               child: Text(
@@ -745,7 +797,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                 ),
               ),
             ),
-            Expanded(child: Divider(color: theme.primaryColor.withOpacity(0.3))),
+            Expanded(child: Divider(color: theme.primaryColor.withValues(alpha: 0.3))),
           ],
         ),
         const SizedBox(height: 20),
@@ -822,8 +874,8 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  theme.primaryColor.withOpacity(0.08),
-                  const Color(0xFF0284C7).withOpacity(0.08),
+                  theme.primaryColor.withValues(alpha: 0.08),
+                  const Color(0xFF0284C7).withValues(alpha: 0.08),
                 ],
               ),
             ),
@@ -845,9 +897,9 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                   padding: const EdgeInsets.symmetric(
                       horizontal: 20, vertical: 12),
                   decoration: BoxDecoration(
-                    color: bmiColor.withOpacity(0.1),
+                    color: bmiColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: bmiColor.withOpacity(0.3)),
+                    border: Border.all(color: bmiColor.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -930,9 +982,9 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.06),
+        color: color.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.15)),
+        border: Border.all(color: color.withValues(alpha: 0.15)),
       ),
       child: Column(
         children: [
@@ -996,7 +1048,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
               leading: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: (meal['color'] as Color).withOpacity(0.1),
+                  color: (meal['color'] as Color).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(meal['icon'] as IconData,
@@ -1020,7 +1072,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                       return ListTile(
                         leading: CircleAvatar(
                           backgroundColor:
-                              (meal['color'] as Color).withOpacity(0.1),
+                              (meal['color'] as Color).withValues(alpha: 0.1),
                           child: Icon(Icons.restaurant,
                               color: meal['color'] as Color, size: 18),
                         ),
@@ -1078,7 +1130,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
-                      color: const Color(0xFF10B981).withOpacity(0.2),
+                      color: const Color(0xFF10B981).withValues(alpha: 0.2),
                     ),
                   ),
                   child: Padding(
@@ -1091,7 +1143,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withOpacity(0.1),
+                                color: const Color(0xFF10B981).withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: const Icon(Icons.eco,
@@ -1162,10 +1214,10 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                 width: 170,
                 margin: const EdgeInsets.only(right: 12),
                 child: Card(
-                  color: Colors.red.withOpacity(0.03),
+                  color: Colors.red.withValues(alpha: 0.03),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.red.withOpacity(0.2)),
+                    side: BorderSide(color: Colors.red.withValues(alpha: 0.2)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -1177,7 +1229,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.1),
+                                color: Colors.red.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: const Icon(Icons.block,
@@ -1285,7 +1337,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
             margin: const EdgeInsets.only(bottom: 10),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: Colors.grey.withOpacity(0.12)),
+              side: BorderSide(color: Colors.grey.withValues(alpha: 0.12)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -1295,7 +1347,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: theme.primaryColor.withOpacity(0.1),
+                      color: theme.primaryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
@@ -1347,17 +1399,24 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
     final category = profile['category'] ?? 'Adult';
     final stage = profile['disease_stage'] ?? 'Early';
 
-    final eatFruits = List<String>.from(clinicalDiet['eat_fruits'] ?? []);
-    final eatProteins = List<String>.from(clinicalDiet['eat_proteins'] ?? []);
-    final eatGrains = List<String>.from(clinicalDiet['eat_grains'] ?? []);
+    List<String> parseList(dynamic raw) {
+      if (raw is List) {
+        return raw.map((e) => e?.toString() ?? '').where((s) => s.isNotEmpty).toList();
+      }
+      return <String>[];
+    }
 
-    final lightFruits = List<String>.from(clinicalDiet['light_fruits'] ?? []);
-    final lightVeg = List<String>.from(clinicalDiet['light_vegetables'] ?? []);
-    final lightOther = List<String>.from(clinicalDiet['light_other_foods'] ?? []);
+    final eatFruits = parseList(clinicalDiet['eat_fruits']);
+    final eatProteins = parseList(clinicalDiet['eat_proteins']);
+    final eatGrains = parseList(clinicalDiet['eat_grains']);
 
-    final avoidFruits = List<String>.from(clinicalDiet['avoid_fruits'] ?? []);
-    final avoidVeg = List<String>.from(clinicalDiet['avoid_vegetables'] ?? []);
-    final avoidOther = List<String>.from(clinicalDiet['avoid_other_foods'] ?? []);
+    final lightFruits = parseList(clinicalDiet['light_fruits']);
+    final lightVeg = parseList(clinicalDiet['light_vegetables']);
+    final lightOther = parseList(clinicalDiet['light_other_foods']);
+
+    final avoidFruits = parseList(clinicalDiet['avoid_fruits']);
+    final avoidVeg = parseList(clinicalDiet['avoid_vegetables']);
+    final avoidOther = parseList(clinicalDiet['avoid_other_foods']);
 
     final allEat = [...eatFruits, ...eatProteins, ...eatGrains];
     final allLight = [...lightFruits, ...lightVeg, ...lightOther];
@@ -1367,7 +1426,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: theme.primaryColor.withOpacity(0.25)),
+        side: BorderSide(color: theme.primaryColor.withValues(alpha: 0.25)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
@@ -1405,7 +1464,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                         "AI Nearest-Neighbor Case • $gender ($category) • Stage: $stage",
                         style: TextStyle(
                           fontSize: 12,
-                          color: theme.colorScheme.onSurface.withOpacity(0.65),
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                         ),
                       ),
                     ],
@@ -1473,9 +1532,9 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
+        color: color.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1535,16 +1594,16 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
+                    color: color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: color.withOpacity(0.2)),
+                    border: Border.all(color: color.withValues(alpha: 0.2)),
                   ),
                   child: Text(
                     item,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: color.withOpacity(0.95),
+                      color: color.withValues(alpha: 0.95),
                     ),
                   ),
                 );
@@ -1618,7 +1677,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
                           prefixIcon: const Icon(Icons.search),
                           isDense: true,
                           filled: true,
-                          fillColor: Colors.grey.withOpacity(0.08),
+                          fillColor: Colors.grey.withValues(alpha: 0.08),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide.none,
@@ -1697,17 +1756,44 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
   // ==========================================
   Widget _buildActionButtons(ThemeData theme) {
     final dietProvider = Provider.of<AIDietProvider>(context);
+    final isSaving = dietProvider.isSaving;
+    final isSaved = dietProvider.isCurrentPlanSaved;
+    final isBusy = dietProvider.isLoading || isSaving;
 
     return Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: dietProvider.isLoading ? null : _savePlan,
-            icon: const Icon(Icons.save),
-            label: const Text("Save Plan"),
+            onPressed: (isBusy || isSaved) ? null : _savePlan,
+            icon: isSaving
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: theme.primaryColor,
+                    ),
+                  )
+                : Icon(
+                    isSaved ? Icons.check_circle : Icons.save,
+                    color: isSaved ? Colors.green : theme.primaryColor,
+                  ),
+            label: Text(
+              isSaving
+                  ? "Saving..."
+                  : isSaved
+                      ? "Saved"
+                      : "Save Plan",
+              style: TextStyle(
+                color: isSaved ? Colors.green : null,
+                fontWeight: isSaved ? FontWeight.bold : null,
+              ),
+            ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              side: BorderSide(color: theme.primaryColor),
+              side: BorderSide(
+                color: isSaved ? Colors.green : theme.primaryColor,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1717,7 +1803,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
         const SizedBox(width: 12),
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: _downloadPDF,
+            onPressed: isBusy ? null : _downloadPDF,
             icon: const Icon(Icons.picture_as_pdf, color: Colors.red),
             label: const Text("PDF Report"),
             style: OutlinedButton.styleFrom(
@@ -1732,7 +1818,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
         const SizedBox(width: 12),
         Expanded(
           child: ElevatedButton.icon(
-            onPressed: dietProvider.isLoading ? null : _generatePlan,
+            onPressed: isBusy ? null : _generatePlan,
             icon: const Icon(Icons.refresh),
             label: const Text("Regenerate"),
             style: ElevatedButton.styleFrom(
@@ -1763,7 +1849,7 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
           border: Border.all(
             color: isSelected
                 ? theme.primaryColor
-                : Colors.grey.withOpacity(0.3),
+                : Colors.grey.withValues(alpha: 0.3),
           ),
         ),
         child: Text(
@@ -1777,4 +1863,5 @@ class _AIDietPlannerScreenState extends State<AIDietPlannerScreen>
     );
   }
 }
+
 

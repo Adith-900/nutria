@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/diet_provider.dart';
@@ -24,8 +25,10 @@ class _DiseaseSearchScreenState extends State<DiseaseSearchScreen> {
     if (widget.initialSearch != null) {
       _searchController.text = widget.initialSearch!;
     }
-    Future.microtask(() =>
-        Provider.of<DietProvider>(context, listen: false).fetchDiseases(search: widget.initialSearch));
+    Future.microtask(() {
+      if (!mounted) return;
+      Provider.of<DietProvider>(context, listen: false).fetchDiseases(search: widget.initialSearch);
+    });
   }
 
   @override
@@ -142,8 +145,10 @@ class _DiseaseDetailScreenState extends State<DiseaseDetailScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() =>
-        Provider.of<DietProvider>(context, listen: false).fetchDiseaseDetail(widget.diseaseId));
+    Future.microtask(() {
+      if (!mounted) return;
+      Provider.of<DietProvider>(context, listen: false).fetchDiseaseDetail(widget.diseaseId);
+    });
   }
 
   @override
@@ -236,10 +241,10 @@ class _DiseaseDetailScreenState extends State<DiseaseDetailScreen> {
                   Text("Nutritional Guidelines", style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
                   Card(
-                    color: theme.colorScheme.primary.withOpacity(0.05),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.05),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: theme.primaryColor.withOpacity(0.2)),
+                      side: BorderSide(color: theme.primaryColor.withValues(alpha: 0.2)),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
@@ -322,7 +327,7 @@ class _DiseaseDetailScreenState extends State<DiseaseDetailScreen> {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.withOpacity(0.15)),
+        side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -333,7 +338,13 @@ class _DiseaseDetailScreenState extends State<DiseaseDetailScreen> {
               children: [
                 Icon(icon, color: iconColor),
                 const SizedBox(width: 8),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -349,20 +360,30 @@ class _DiseaseDetailScreenState extends State<DiseaseDetailScreen> {
     List<dynamic> items = [];
     if (foodsList is List) {
       items = foodsList;
+    } else if (foodsList is String) {
+      try {
+        final decoded = jsonDecode(foodsList);
+        if (decoded is List) {
+          items = decoded;
+        } else {
+          items = foodsList.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+        }
+      } catch (_) {
+        items = foodsList.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+      }
     } else {
-      // JSON decoded array fallback
-      items = List.from(foodsList);
+      items = [foodsList.toString()];
     }
     
     if (items.isEmpty) return [const Text("None specified")];
 
     return items.map((f) => Card(
-      color: color.withOpacity(0.08),
+      color: color.withValues(alpha: 0.08),
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: color.withOpacity(0.2)),
+        side: BorderSide(color: color.withValues(alpha: 0.2)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -370,7 +391,14 @@ class _DiseaseDetailScreenState extends State<DiseaseDetailScreen> {
           children: [
             Icon(Icons.check_circle_outline, size: 16, color: color),
             const SizedBox(width: 8),
-            Expanded(child: Text(f.toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
+            Expanded(
+              child: Text(
+                f.toString(),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+              ),
+            ),
           ],
         ),
       ),

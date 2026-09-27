@@ -13,6 +13,7 @@ import 'screens/food_screens.dart';
 import 'screens/ai_diet_planner_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/admin_dashboard.dart';
+import 'screens/diet_plan_history_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +48,7 @@ class NutriaApp extends StatelessWidget {
           '/food': (context) => const FoodExplorerScreen(),
           '/ai-diet-planner': (context) => const AIDietPlannerScreen(),
           '/profile': (context) => const ProfileScreen(),
+          '/history': (context) => const DietPlanHistoryScreen(),
           '/admin': (context) => const AdminDashboard(),
         },
       ),

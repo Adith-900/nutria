@@ -140,7 +140,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
-                      value: _activityLevel,
+                      initialValue: _activityLevel,
                       decoration: const InputDecoration(labelText: "Activity Level"),
                       items: _activityLevels
                           .map((level) => DropdownMenuItem(
@@ -167,10 +167,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             // Output summary
             if (_bmi != null)
               Card(
-                color: theme.primaryColor.withOpacity(0.05),
+                color: theme.primaryColor.withValues(alpha: 0.05),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: theme.primaryColor.withOpacity(0.2)),
+                  side: BorderSide(color: theme.primaryColor.withValues(alpha: 0.2)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),

@@ -171,6 +171,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
   void initState() {
     super.initState();
     Future.microtask(() {
+      if (!mounted) return;
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.isAuthenticated) {
         final diet = Provider.of<DietProvider>(context, listen: false);
@@ -280,15 +281,17 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
           ),
           ElevatedButton(
             onPressed: () async {
+              final dialogContext = context;
               final cals = double.tryParse(calorieController.text) ?? 0.0;
               final prot = double.tryParse(proteinController.text) ?? 0.0;
               if (cals > 0 || prot > 0) {
-                await Provider.of<DietProvider>(context, listen: false).logTelemetry(
+                final dietProv = Provider.of<DietProvider>(dialogContext, listen: false);
+                await dietProv.logTelemetry(
                   calories: cals,
                   protein: prot,
                 );
               }
-              if (mounted) Navigator.pop(context);
+              if (mounted && dialogContext.mounted) Navigator.pop(dialogContext);
             },
             child: const Text("Log"),
           )
@@ -312,12 +315,15 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           ElevatedButton(
             onPressed: () async {
+              final dialogContext = context;
               final wt = double.tryParse(weightController.text) ?? 0.0;
               if (wt > 0) {
-                await Provider.of<DietProvider>(context, listen: false).logTelemetry(weight: wt);
-                await Provider.of<AuthProvider>(context, listen: false).fetchProfile();
+                final dietProv = Provider.of<DietProvider>(dialogContext, listen: false);
+                final authProv = Provider.of<AuthProvider>(dialogContext, listen: false);
+                await dietProv.logTelemetry(weight: wt);
+                await authProv.fetchProfile();
               }
-              if (mounted) Navigator.pop(context);
+              if (mounted && dialogContext.mounted) Navigator.pop(dialogContext);
             },
             child: const Text("Update"),
           )
@@ -405,15 +411,49 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                 children: [
                   Expanded(
                     child: Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.local_drink, color: Colors.blue),
-                        title: const Text("Add Water"),
-                        subtitle: Text("${dietProvider.todayWaterIntake.toStringAsFixed(1)}L logged"),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.add_circle, size: 30, color: Colors.blue),
-                          onPressed: () {
-                            dietProvider.logTelemetry(water: 0.25);
-                          },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 12.0),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.local_drink, color: Colors.blue, size: 20),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    "Add Water",
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    "${dietProvider.todayWaterIntake.toStringAsFixed(1)}L logged",
+                                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(4),
+                              icon: const Icon(Icons.add_circle, size: 26, color: Colors.blue),
+                              onPressed: () {
+                                dietProvider.logTelemetry(water: 0.25);
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -421,13 +461,47 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.restaurant, color: Colors.orange),
-                        title: const Text("Log Meal"),
-                        subtitle: Text("${dietProvider.todayCalorieIntake.toInt()} kcal"),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.add_circle, size: 30, color: Colors.orange),
-                          onPressed: _showLogCalorieDialog,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 12.0),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.restaurant, color: Colors.orange, size: 20),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    "Log Meal",
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    "${dietProvider.todayCalorieIntake.toInt()} kcal",
+                                    style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(4),
+                              icon: const Icon(Icons.add_circle, size: 26, color: Colors.orange),
+                              onPressed: _showLogCalorieDialog,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -570,7 +644,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
             children: [
               if (isAuthenticated && user != null) ...[
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
@@ -578,30 +652,37 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                         children: [
                           Text(
                             "Hello, ${user['full_name']}!",
-                            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 6),
                           Text(
                             "BMI: ${user['bmi'] ?? 'N/A'} • Welcome back to your dashboard",
-                            style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 14),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
-                    if (user['is_admin'] == true)
+                    if (user['is_admin'] == true) ...[
+                      const SizedBox(width: 10),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: theme.primaryColor,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           minimumSize: Size.zero,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         onPressed: () {
                           Navigator.pushNamed(context, '/admin');
                         },
-                        icon: const Icon(Icons.admin_panel_settings),
-                        label: const Text("Admin"),
+                        icon: const Icon(Icons.admin_panel_settings, size: 18),
+                        label: const Text("Admin", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                       ),
+                    ],
                   ],
                 ),
               ] else ...[
@@ -663,7 +744,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -704,7 +785,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
         Text("Popular Disease Guidance", style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         SizedBox(
-          height: 44,
+          height: 48,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: popular.length,
@@ -739,7 +820,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
         Text("Explore Food Categories", style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         SizedBox(
-          height: 44,
+          height: 48,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: categories.length,
@@ -790,8 +871,8 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  theme.primaryColor.withOpacity(0.06),
-                  const Color(0xFF0284C7).withOpacity(0.06),
+                  theme.primaryColor.withValues(alpha: 0.06),
+                  const Color(0xFF0284C7).withValues(alpha: 0.06),
                 ],
               ),
             ),
@@ -802,7 +883,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: theme.primaryColor.withOpacity(0.1),
+                      color: theme.primaryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(Icons.auto_awesome, color: theme.primaryColor, size: 28),
@@ -856,7 +937,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
           crossAxisCount: 3,
           crossAxisSpacing: 10,
           mainAxisSpacing: 10,
-          childAspectRatio: 1.1,
+          childAspectRatio: 0.95,
           children: actions.map((act) {
             return Card(
               elevation: 1,
@@ -868,16 +949,18 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Padding(
-                  padding: const EdgeInsets.all(8.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 8.0),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(act['icon'] as IconData, color: theme.primaryColor, size: 28),
-                      const SizedBox(height: 8),
+                      Icon(act['icon'] as IconData, color: theme.primaryColor, size: 24),
+                      const SizedBox(height: 6),
                       Text(
                         act['label'] as String,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -917,7 +1000,7 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                   elevation: 1,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.grey.withOpacity(0.15)),
+                    side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(12.0),
@@ -977,10 +1060,10 @@ class _HomeScreenBodyState extends State<HomeScreenBody> {
                 margin: const EdgeInsets.only(right: 12),
                 child: Card(
                   elevation: 2,
-                  color: theme.primaryColor.withOpacity(0.05),
+                  color: theme.primaryColor.withValues(alpha: 0.05),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: theme.primaryColor.withOpacity(0.2)),
+                    side: BorderSide(color: theme.primaryColor.withValues(alpha: 0.2)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),

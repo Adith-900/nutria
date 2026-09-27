@@ -122,8 +122,22 @@ class ApiService {
     } else if (response.statusCode == 401) {
       throw Exception("Unauthorized: Token expired or invalid.");
     } else {
-      final body = jsonDecode(response.body);
-      final errorMsg = body['detail'] ?? "An error occurred with code ${response.statusCode}";
+      try {
+        final body = jsonDecode(response.body);
+        if (body is Map && body.containsKey('detail')) {
+          final detail = body['detail'];
+          if (detail is List) {
+            final msg = detail.map((e) => e is Map ? (e['msg'] ?? e.toString()) : e.toString()).join(', ');
+            throw Exception(msg);
+          }
+          throw Exception(detail.toString());
+        }
+      } on FormatException {
+        // Response is plain text or HTML, not JSON
+      }
+      final errorMsg = response.body.isNotEmpty 
+          ? response.body.trim() 
+          : "An error occurred with code ${response.statusCode}";
       throw Exception(errorMsg);
     }
   }

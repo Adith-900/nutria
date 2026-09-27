@@ -18,9 +18,26 @@ def list_meal_plans(
 ):
     """Retrieve saved meal plans for the current user."""
     plans = db.query(MealPlan).filter(
-        MealPlan.user_id == current_user.id
+        MealPlan.user_id == current_user.id,
+        MealPlan.is_saved == True
     ).order_by(MealPlan.created_at.desc()).all()
     return plans
+
+@router.get("/{plan_id}", response_model=MealPlanResponse)
+def get_meal_plan(
+    plan_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(deps.get_current_active_user)
+):
+    """Retrieve a specific saved meal plan by ID for the current user."""
+    plan = db.query(MealPlan).filter(
+        MealPlan.id == plan_id,
+        MealPlan.user_id == current_user.id,
+        MealPlan.is_saved == True
+    ).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Meal plan not found")
+    return plan
 
 @router.post("", response_model=MealPlanResponse)
 def save_meal_plan(

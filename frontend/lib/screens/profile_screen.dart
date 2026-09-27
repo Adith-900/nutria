@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/ai_diet_provider.dart';
 import '../services/api_service.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -13,15 +14,16 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
-  late TextEditingController _heightController;
-  late TextEditingController _weightController;
-  late TextEditingController _passwordController;
+  bool _initialized = false;
 
-  late String _dietPref;
-  late String _activityLevel;
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _heightController = TextEditingController();
+  final TextEditingController _weightController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  String _dietPref = "NONE";
+  String _activityLevel = "MODERATELY_ACTIVE";
 
   final List<String> _dietPrefs = [
     "NONE",
@@ -47,14 +49,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.didChangeDependencies();
     final profile = Provider.of<AuthProvider>(context, listen: false).userProfile;
     if (profile != null) {
-      _nameController = TextEditingController(text: profile['full_name']);
-      _phoneController = TextEditingController(text: profile['phone_number'] ?? '');
-      _heightController = TextEditingController(text: profile['height']?.toString() ?? '');
-      _weightController = TextEditingController(text: profile['weight']?.toString() ?? '');
-      _passwordController = TextEditingController();
-      _dietPref = profile['dietary_preference'] ?? "NONE";
-      _activityLevel = profile['activity_level'] ?? "MODERATELY_ACTIVE";
+      _populateFields(profile);
     }
+  }
+
+  void _populateFields(Map<String, dynamic> profile) {
+    if (_initialized) return;
+    _nameController.text = profile['full_name'] ?? '';
+    _phoneController.text = profile['phone_number'] ?? '';
+    _heightController.text = profile['height']?.toString() ?? '';
+    _weightController.text = profile['weight']?.toString() ?? '';
+    // Guard against legacy/unknown enum values from DB
+    final rawDiet = (profile['dietary_preference'] ?? "NONE").toString().toUpperCase();
+    _dietPref = _dietPrefs.contains(rawDiet) ? rawDiet : "NONE";
+    final rawActivity = (profile['activity_level'] ?? "MODERATELY_ACTIVE").toString().toUpperCase();
+    _activityLevel = _activityLevels.contains(rawActivity) ? rawActivity : "MODERATELY_ACTIVE";
+    _initialized = true;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _heightController.dispose();
+    _weightController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   void _save() async {
@@ -114,7 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: theme.primaryColor.withOpacity(0.1),
+                            color: theme.primaryColor.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -223,8 +243,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
+    if (profile != null) {
+      _populateFields(profile);
+    }
+
     if (profile == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (auth.isLoading) {
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      }
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text("My Profile"),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.cloud_off, size: 64, color: Colors.grey),
+                const SizedBox(height: 16),
+                Text(
+                  auth.errorMessage ?? "Unable to load profile data",
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "Please ensure the backend server is running.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () => auth.fetchProfile(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text("Retry"),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => auth.logout(),
+                  child: const Text("Logout"),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
     return Scaffold(
@@ -248,7 +315,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         CircleAvatar(
                           radius: 50,
-                          backgroundColor: theme.primaryColor.withOpacity(0.1),
+                          backgroundColor: theme.primaryColor.withValues(alpha: 0.1),
                           child: Icon(Icons.person, size: 50, color: theme.primaryColor),
                         ),
                         CircleAvatar(
@@ -294,17 +361,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    value: _dietPref,
+                    key: ValueKey(_dietPref),
+                    initialValue: _dietPrefs.contains(_dietPref) ? _dietPref : _dietPrefs.first,
                     decoration: const InputDecoration(labelText: "Dietary Preference"),
                     items: _dietPrefs.map((pref) => DropdownMenuItem(value: pref, child: Text(pref.replaceAll('_', ' ')))).toList(),
-                    onChanged: (val) => setState(() => _dietPref = val!),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _dietPref = val);
+                      }
+                    },
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    value: _activityLevel,
+                    key: ValueKey(_activityLevel),
+                    initialValue: _activityLevels.contains(_activityLevel) ? _activityLevel : _activityLevels.first,
                     decoration: const InputDecoration(labelText: "Activity Level"),
                     items: _activityLevels.map((lvl) => DropdownMenuItem(value: lvl, child: Text(lvl.replaceAll('_', ' ')))).toList(),
-                    onChanged: (val) => setState(() => _activityLevel = val!),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() => _activityLevel = val);
+                      }
+                    },
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -326,7 +403,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                   const SizedBox(height: 24),
                   const Divider(),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+
+                  // History Menu Item
+                  Card(
+                    elevation: 1,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: theme.primaryColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.history, color: theme.primaryColor, size: 24),
+                      ),
+                      title: const Text(
+                        "History",
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                      subtitle: const Text("View your saved diet plans"),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () {
+                        Navigator.pushNamed(context, '/history');
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Data Export Actions
                   Text("Data Export Actions", style: theme.textTheme.titleMedium),
@@ -342,6 +449,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: const Icon(Icons.file_download, color: Colors.blue),
                     label: const Text("Export Tracking Logs as CSV"),
                   ),
+                  const SizedBox(height: 24),
+                  const Divider(),
+                  const SizedBox(height: 16),
+
+                  // Logout Action
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () async {
+                      final diet = Provider.of<AIDietProvider>(context, listen: false);
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text("Logout"),
+                          content: const Text("Are you sure you want to logout?"),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text("Cancel"),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text("Logout", style: TextStyle(color: Colors.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        diet.clearHistory();
+                        await auth.logout();
+                      }
+                    },
+                    icon: const Icon(Icons.logout, color: Colors.red),
+                    label: const Text("Logout"),
+                  ),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),

@@ -39,11 +39,13 @@ class _FoodExplorerScreenState extends State<FoodExplorerScreen> {
     if (widget.initialSearch != null) {
       _searchController.text = widget.initialSearch!;
     }
-    Future.microtask(() =>
-        Provider.of<DietProvider>(context, listen: false).fetchFoods(
-          search: widget.initialSearch,
-          category: widget.initialCategory,
-        ));
+    Future.microtask(() {
+      if (!mounted) return;
+      Provider.of<DietProvider>(context, listen: false).fetchFoods(
+        search: widget.initialSearch,
+        category: widget.initialCategory,
+      );
+    });
   }
 
   @override
@@ -142,7 +144,7 @@ class _FoodExplorerScreenState extends State<FoodExplorerScreen> {
                             },
                           ),
                         );
-                      }).toList(),
+                      }),
                     ],
                   ),
                 ),
@@ -184,11 +186,11 @@ class _FoodExplorerScreenState extends State<FoodExplorerScreen> {
                                   // Mock Image background placeholder
                                   Expanded(
                                     child: Container(
-                                      color: theme.primaryColor.withOpacity(0.1),
+                                      color: theme.primaryColor.withValues(alpha: 0.1),
                                       child: Icon(
                                         Icons.restaurant,
                                         size: 40,
-                                        color: theme.primaryColor.withOpacity(0.6),
+                                        color: theme.primaryColor.withValues(alpha: 0.6),
                                       ),
                                     ),
                                   ),
@@ -246,8 +248,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() =>
-        Provider.of<DietProvider>(context, listen: false).fetchFoodDetail(widget.foodId));
+    Future.microtask(() {
+      if (!mounted) return;
+      Provider.of<DietProvider>(context, listen: false).fetchFoodDetail(widget.foodId);
+    });
   }
 
   @override
@@ -301,10 +305,10 @@ class _FoodDetailScreenState extends State<FoodDetailScreen> {
                   // Nutrition Dashboard Card
                   Card(
                     elevation: 0,
-                    color: theme.primaryColor.withOpacity(0.05),
+                    color: theme.primaryColor.withValues(alpha: 0.05),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: theme.primaryColor.withOpacity(0.2)),
+                      side: BorderSide(color: theme.primaryColor.withValues(alpha: 0.2)),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(20.0),

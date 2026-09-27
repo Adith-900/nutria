@@ -22,6 +22,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void initState() {
     super.initState();
     Future.microtask(() {
+      if (!mounted) return;
       final admin = Provider.of<AdminProvider>(context, listen: false);
       admin.fetchAnalytics();
       admin.fetchUsers();
@@ -189,57 +190,65 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
-      scrollDirection: Axis.horizontal,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 32),
-        child: DataTable(
-          columns: const [
-            DataColumn(label: Text("Name")),
-            DataColumn(label: Text("Email")),
-            DataColumn(label: Text("Role")),
-            DataColumn(label: Text("Status")),
-            DataColumn(label: Text("Actions")),
-          ],
-          rows: users.map((u) {
-            final isActive = u['is_active'] == true;
-            final isAdmin = u['is_admin'] == true;
-            return DataRow(
-              cells: [
-                DataCell(Text(u['full_name'])),
-                DataCell(Text(u['email'])),
-                DataCell(Text(isAdmin ? "Admin" : "User")),
-                DataCell(Chip(
-                  label: Text(isActive ? "Active" : "Suspended"),
-                  backgroundColor: isActive ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
-                )),
-                DataCell(
-                  isAdmin
-                      ? const Text("-")
-                      : Row(
-                          children: [
-                            IconButton(
-                              icon: Icon(
-                                isActive ? Icons.block : Icons.check_circle_outline,
-                                color: isActive ? Colors.orange : Colors.green,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: MediaQuery.of(context).size.width - 32),
+          child: DataTable(
+            columns: const [
+              DataColumn(label: Text("Name")),
+              DataColumn(label: Text("Email")),
+              DataColumn(label: Text("Role")),
+              DataColumn(label: Text("Status")),
+              DataColumn(label: Text("Actions")),
+            ],
+            rows: users.map((u) {
+              final isActive = u['is_active'] == true;
+              final isAdmin = u['is_admin'] == true;
+              return DataRow(
+                cells: [
+                  DataCell(Text(u['full_name'] ?? 'User')),
+                  DataCell(ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: Text(u['email'] ?? '', overflow: TextOverflow.ellipsis),
+                  )),
+                  DataCell(Text(isAdmin ? "Admin" : "User")),
+                  DataCell(Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(isActive ? "Active" : "Suspended", style: const TextStyle(fontSize: 11)),
+                    backgroundColor: isActive ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
+                  )),
+                  DataCell(
+                    isAdmin
+                        ? const Text("-")
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  isActive ? Icons.block : Icons.check_circle_outline,
+                                  color: isActive ? Colors.orange : Colors.green,
+                                  size: 20,
+                                ),
+                                tooltip: isActive ? "Suspend User" : "Activate User",
+                                onPressed: () {
+                                  adminProvider.toggleUserSuspension(u['id']);
+                                },
                               ),
-                              tooltip: isActive ? "Suspend User" : "Activate User",
-                              onPressed: () {
-                                adminProvider.toggleUserSuspension(u['id']);
-                              },
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              tooltip: "Delete User",
-                              onPressed: () {
-                                _confirmDeleteUser(context, adminProvider, u['id'], u['full_name']);
-                              },
-                            ),
-                          ],
-                        ),
-                ),
-              ],
-            );
-          }).toList(),
+                              IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                                tooltip: "Delete User",
+                                onPressed: () {
+                                  _confirmDeleteUser(context, adminProvider, u['id'], u['full_name'] ?? 'User');
+                                },
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
         ),
       ),
     );
@@ -286,42 +295,65 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   // Retrain view
   Widget _buildMLModelsTab(Map<String, dynamic> stats, ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.all(24.0),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text("Recommendation Models Control Panel", style: theme.textTheme.titleMedium),
-          const SizedBox(height: 12),
-          const Text(
+          const SizedBox(height: 8),
+          Text(
             "Nutria content-based models score foods by evaluating user clinical guidelines. "
             "When new dataset rows are imported or disease rules modified, trigger a retrain script to rebuild scoring models.",
+            style: TextStyle(fontSize: 13, color: Colors.grey[600]),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16.0),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.memory, size: 40, color: Color(0xFF0D9488)),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text("Content-Based Scikit-Learn Engine", style: TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text("Accuracy: ${stats['recommendation_accuracy'] ?? '95.8'}%"),
-                      ],
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0D9488).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.memory, size: 28, color: Color(0xFF0D9488)),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              "Content-Based ML Engine",
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Accuracy: ${stats['recommendation_accuracy'] ?? '95.8'}%",
+                              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  ElevatedButton(
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(100, 44),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _triggerRetrain,
-                    child: const Text("Retrain"),
-                  )
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text("Retrain Model"),
+                  ),
                 ],
               ),
             ),
@@ -334,26 +366,37 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget _buildStatCard(String label, String value, IconData icon, Color color) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 16.0),
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: color.withOpacity(0.1),
-              child: Icon(icon, color: color),
+              radius: 20,
+              backgroundColor: color.withValues(alpha: 0.1),
+              child: Icon(icon, color: color, size: 20),
             ),
-            const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  label,
-                  style: const TextStyle(color: Colors.grey, fontSize: 13),
-                ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -4,6 +4,8 @@ import '../services/api_service.dart';
 
 class AIDietProvider extends ChangeNotifier {
   bool _isLoading = false;
+  bool _isSaving = false;
+  bool _isCurrentPlanSaved = false;
   String? _errorMessage;
 
   // Generated plan result
@@ -11,6 +13,8 @@ class AIDietProvider extends ChangeNotifier {
 
   // Saved plan history (authenticated users only)
   List<dynamic> _planHistory = [];
+  bool _isLoadingHistory = false;
+  String? _historyError;
 
   // Clinical diseases list from ML model
   List<String> _clinicalDiseases = [];
@@ -18,9 +22,13 @@ class AIDietProvider extends ChangeNotifier {
 
   // Getters
   bool get isLoading => _isLoading;
+  bool get isSaving => _isSaving;
+  bool get isCurrentPlanSaved => _isCurrentPlanSaved;
   String? get errorMessage => _errorMessage;
   Map<String, dynamic>? get generatedPlan => _generatedPlan;
   List<dynamic> get planHistory => _planHistory;
+  bool get isLoadingHistory => _isLoadingHistory;
+  String? get historyError => _historyError;
   List<String> get clinicalDiseases => _clinicalDiseases;
   bool get isLoadingDiseases => _isLoadingDiseases;
 
@@ -79,6 +87,7 @@ class AIDietProvider extends ChangeNotifier {
   // Clear generated plan
   void clearPlan() {
     _generatedPlan = null;
+    _isCurrentPlanSaved = false;
     notifyListeners();
   }
 
@@ -94,6 +103,7 @@ class AIDietProvider extends ChangeNotifier {
     String goal = "MAINTENANCE",
   }) async {
     _isLoading = true;
+    _isCurrentPlanSaved = false;
     _errorMessage = null;
     notifyListeners();
 
@@ -134,6 +144,7 @@ class AIDietProvider extends ChangeNotifier {
     String goal = "MAINTENANCE",
   }) async {
     _isLoading = true;
+    _isCurrentPlanSaved = false;
     _errorMessage = null;
     notifyListeners();
 
@@ -163,29 +174,57 @@ class AIDietProvider extends ChangeNotifier {
   }
 
   /// Save the current generated plan (authenticated users only).
-  Future<bool> saveCurrentPlan() async {
+  Future<bool> saveCurrentPlan({
+    String? goal,
+    List<String>? diseaseConditions,
+    String? dietaryPreference,
+  }) async {
     if (_generatedPlan == null) return false;
-    _isLoading = true;
+    if (_isSaving) return false;
+
+    _isSaving = true;
+    _errorMessage = null;
     notifyListeners();
 
     try {
       final now = DateTime.now();
+      final planData = {
+        'Day 1': _generatedPlan!['meal_plan'],
+        'meal_plan': _generatedPlan!['meal_plan'],
+        'daily_calories': _generatedPlan!['daily_calories'],
+        'daily_protein': _generatedPlan!['daily_protein'],
+        'daily_water': _generatedPlan!['daily_water'],
+        'bmi': _generatedPlan!['bmi'],
+        'bmi_category': _generatedPlan!['bmi_category'],
+        if (goal != null) 'goal': goal,
+        if (diseaseConditions != null) 'disease_conditions': diseaseConditions,
+        if (dietaryPreference != null) 'dietary_preference': dietaryPreference,
+        if (_generatedPlan!['recommended_foods'] != null)
+          'recommended_foods': _generatedPlan!['recommended_foods'],
+        if (_generatedPlan!['foods_to_avoid'] != null)
+          'foods_to_avoid': _generatedPlan!['foods_to_avoid'],
+        if (_generatedPlan!['nutrition_tips'] != null)
+          'nutrition_tips': _generatedPlan!['nutrition_tips'],
+      };
+
       final body = {
         'name': 'AI Diet Plan (${now.month}/${now.day}/${now.year})',
         'type': 'DAILY',
         'start_date': now.toIso8601String().substring(0, 10),
         'end_date': now.toIso8601String().substring(0, 10),
-        'plan_data': {
-          'Day 1': _generatedPlan!['meal_plan'],
-        },
+        'plan_data': planData,
       };
+
       await ApiService.post('/meal-plans', body);
-      await fetchPlanHistory();
-      _isLoading = false;
+      _isCurrentPlanSaved = true;
+      _isSaving = false;
       notifyListeners();
+
+      // Refresh plan history in background
+      fetchPlanHistory();
       return true;
     } catch (e) {
-      _isLoading = false;
+      _isSaving = false;
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();
       return false;
@@ -194,12 +233,32 @@ class AIDietProvider extends ChangeNotifier {
 
   /// Fetch saved plan history (authenticated users only).
   Future<void> fetchPlanHistory() async {
+    _isLoadingHistory = true;
+    _historyError = null;
+    notifyListeners();
+
     try {
       final response = await ApiService.get('/meal-plans');
-      _planHistory = jsonDecode(response.body);
+      final decoded = jsonDecode(response.body);
+      if (decoded is List) {
+        _planHistory = decoded;
+      } else {
+        _planHistory = [];
+      }
+      _isLoadingHistory = false;
       notifyListeners();
     } catch (e) {
-      // quiet fail for history
+      _isLoadingHistory = false;
+      _historyError = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
     }
+  }
+
+  /// Reset history state on logout
+  void clearHistory() {
+    _planHistory = [];
+    _historyError = null;
+    _isCurrentPlanSaved = false;
+    notifyListeners();
   }
 }

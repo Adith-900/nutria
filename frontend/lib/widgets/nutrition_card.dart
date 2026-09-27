@@ -22,13 +22,13 @@ class NutritionCard extends StatelessWidget {
     
     return Card(
       elevation: 0,
-      color: Theme.of(context).cardTheme.color?.withOpacity(0.85),
+      color: Theme.of(context).cardTheme.color?.withValues(alpha: 0.85),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.withOpacity(0.15)),
+        side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12.0),
         child: Row(
           children: [
             // Circular Progress
@@ -36,42 +36,50 @@ class NutritionCard extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 SizedBox(
-                  height: 60,
-                  width: 60,
+                  height: 48,
+                  width: 48,
                   child: CircularProgressIndicator(
                     value: percent,
-                    strokeWidth: 6,
-                    backgroundColor: progressColor.withOpacity(0.15),
+                    strokeWidth: 5,
+                    backgroundColor: progressColor.withValues(alpha: 0.15),
                     valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                   ),
                 ),
                 Text(
                   "${(percent * 100).toInt()}%",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
                 ),
               ],
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 10),
             
             // Text values
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15, 
+                      fontSize: 13, 
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    "${current.toStringAsFixed(1)} / ${target.toStringAsFixed(0)} $unit",
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "${unit == 'L' ? current.toStringAsFixed(1) : current.toInt()} / ${unit == 'L' ? target.toStringAsFixed(1) : target.toInt()} $unit",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
+                      ),
                     ),
                   ),
                 ],

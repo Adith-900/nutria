@@ -19,6 +19,7 @@ class _MealPlannerScreenState extends State<MealPlannerScreen> {
   void initState() {
     super.initState();
     Future.microtask(() {
+      if (!mounted) return;
       final diet = Provider.of<DietProvider>(context, listen: false);
       diet.fetchSavedMealPlans();
     });
@@ -93,7 +94,7 @@ class _MealPlannerScreenState extends State<MealPlannerScreen> {
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: _selectedType,
+                            initialValue: _selectedType,
                             decoration: const InputDecoration(labelText: "Duration Schedule"),
                             items: const [
                               DropdownMenuItem(value: "DAILY", child: Text("Daily Plan")),

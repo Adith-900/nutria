@@ -438,7 +438,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           
           // Activity Level
           DropdownButtonFormField<String>(
-            value: _activityLevel,
+            initialValue: _activityLevel,
             decoration: const InputDecoration(labelText: "Activity Level"),
             items: _activityLevels
                 .map((level) => DropdownMenuItem(
@@ -452,7 +452,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           
           // Dietary Preference
           DropdownButtonFormField<String>(
-            value: _dietPref,
+            initialValue: _dietPref,
             decoration: const InputDecoration(labelText: "Dietary Preference"),
             items: _dietPrefs
                 .map((pref) => DropdownMenuItem(
@@ -486,7 +486,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               return FilterChip(
                 label: Text(disease),
                 selected: isSelected,
-                selectedColor: theme.primaryColor.withOpacity(0.25),
+                selectedColor: theme.primaryColor.withValues(alpha: 0.25),
                 onSelected: (selected) {
                   setState(() {
                     if (selected) {

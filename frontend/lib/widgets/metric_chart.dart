@@ -83,7 +83,7 @@ class MetricChart extends StatelessWidget {
                   dotData: const FlDotData(show: true),
                   belowBarData: BarAreaData(
                     show: true,
-                    color: lineColor.withOpacity(0.15),
+                    color: lineColor.withValues(alpha: 0.15),
                   ),
                 ),
               ],
